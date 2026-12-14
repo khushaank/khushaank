@@ -19,7 +19,7 @@ for (const file of pages) {
   titles.add(title);
   descriptions.add(description);
   assert.equal((html.match(/<h1\b/g) || []).length, 1, `${file}: expected one h1`);
-  assert(html.includes('<html lang="en">'), `${file}: language missing`);
+  assert(/<html lang="en(?:-IN)?"/.test(html), `${file}: language missing`);
   if (file === 'index.html') assert(html.includes('href="#main-content"'), 'Homepage: skip link missing');
   assert(html.includes('name="viewport"'), `${file}: viewport missing`);
 
@@ -54,7 +54,9 @@ for (const file of pages) {
   publicURLs.push(url);
   assert(html.includes(`rel="canonical" href="${url}"`), `${file}: wrong canonical`);
   assert(html.includes(`property="og:url" content="${url}"`), `${file}: wrong social URL`);
-  assert(html.includes(`property="og:image" content="${origin}/hero.png"`), `${file}: social image missing`);
+  const socialImage = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+  assert(socialImage?.startsWith(`${origin}/`), `${file}: social image missing`);
+  assert(fs.existsSync(path.join(root, new URL(socialImage).pathname.slice(1))), `${file}: social image file missing`);
   assert(html.includes('name="twitter:card"'), `${file}: social card missing`);
   const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1]);
   assert.equal(schema['@context'], 'https://schema.org');
@@ -62,7 +64,7 @@ for (const file of pages) {
   if (file === 'index.html') {
     assert.equal(schema['@type'], 'ProfilePage');
     assert.equal(schema.mainEntity.name, 'Khushaank Gupta');
-    assert(schema.mainEntity.sameAs.includes('https://www.chess.com/member/ogkgc'));
+    assert(schema.mainEntity.sameAs.includes('https://www.linkedin.com/in/khushaank/'));
   }
 }
 
@@ -71,16 +73,20 @@ assert(sitemap.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'));
 assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), publicURLs);
 assert(!sitemap.includes('404.html'));
 const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
-assert(robots.includes('User-agent: *\nAllow: /'));
+assert(/User-agent: \*\r?\nAllow: \//.test(robots));
 assert(robots.includes(`Sitemap: ${origin}/sitemap.xml`));
 assert.equal(fs.readFileSync(path.join(root, 'CNAME'), 'utf8').trim(), new URL(origin).hostname);
 assert(!fs.existsSync(path.join(root, 'khushaank-premium.html')), 'Duplicate premium homepage remains');
 const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-assert(home.includes('Curious about how companies work, what makes them last, and the ideas shaping their future.'));
-assert(home.includes('fetchpriority="high"'));
-assert(home.includes('width="116" height="116"'));
-assert(home.includes('https://www.chess.com/member/ogkgc'));
-for (const removed of ['about.html', 'contact.html', 'privacy.html']) {
+for (const section of ['about', 'work', 'contact']) {
+  assert(home.includes(`id="${section}"`), `Homepage section missing: ${section}`);
+}
+assert(!/<header\b|<nav\b|chess\.com/i.test(home), 'Removed header or hobby links remain');
+const styles = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+for (const [, font] of styles.matchAll(/url\((assets\/[^)]+\.woff2)\)/g)) {
+  assert(fs.existsSync(path.join(root, font)), `Stylesheet font missing: ${font}`);
+}
+for (const removed of ['about.html', 'contact.html', 'privacy.html', 'hero.png']) {
   assert(!fs.existsSync(path.join(root, removed)), `Unwanted page remains: ${removed}`);
   assert(!home.includes(removed), `Homepage still links to ${removed}`);
 }

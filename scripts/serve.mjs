@@ -6,11 +6,15 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const publicFiles = new Set([
   'index.html', '404.html',
-  'styles.css', 'favicon.svg', 'hero.png', 'robots.txt', 'sitemap.xml'
+  'styles.css', 'site.js', 'favicon.svg', 'robots.txt', 'sitemap.xml',
+  ...fs.readdirSync(path.join(root, 'assets'), { withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => `assets/${entry.name}`)
 ]);
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.js': 'text/javascript; charset=utf-8', '.webp': 'image/webp', '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8'
 };
 
